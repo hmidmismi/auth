@@ -45,6 +45,11 @@ export type AuthConfig = {
   ipAddressHeaders?: string[];
   /** Prefix of the four tables, e.g. `auth_` gives `auth_users`. Defaults to `auth_`. Columns are snake_case. */
   tablePrefix?: string;
+  /**
+   * Where a failed sign-in sends the person, with `?error=<code>` added, such as `/sign-in`. Without it they land on Better
+   * Auth's own page at `/api/auth/error`, which shows a bare code.
+   */
+  errorUrl?: string;
 };
 
 /** Fewest characters a password may have unless `minPasswordLength` says otherwise. */
@@ -96,6 +101,7 @@ export function createAuth(config: AuthConfig) {
     secret: config.secret,
     baseURL: config.baseUrl,
     trustedOrigins: [config.baseUrl],
+    ...(config.errorUrl && { onAPIError: { errorURL: config.errorUrl } }),
     ...((config.github || google) && {
       socialProviders: {
         ...(config.github && { github: { ...config.github, disableSignUp: true } }),
@@ -114,7 +120,7 @@ export function createAuth(config: AuthConfig) {
         user: {
           create: {
             /** Refuses to create an account for an email that is not on the Google allow-list. */
-            before: async (user: { email: string }) => isAllowedEmail(user.email, google!),
+            before: (user: { email: string }) => Promise.resolve(isAllowedEmail(user.email, google!)),
           },
         },
       },
